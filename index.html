@@ -1,0 +1,169 @@
+using UnityEngine;
+
+public class SimpleRPG : MonoBehaviour
+{
+    [Header("Player Settings")]
+    public float moveSpeed = 5f;
+    public int maxHP = 100;
+    private int currentHP;
+
+    [Header("Weapon Settings")]
+    public int weaponDamage = 10;
+    public float weaponRange = 1.5f;
+    public LayerMask enemyLayer;
+
+    [Header("Level System")]
+    public int level = 1;
+    public int exp = 0;
+    public int expToNext = 50;
+
+    private Rigidbody2D rb;
+    private float moveInput;
+
+    void Start()
+    {
+        rb = GetComponent<Rigidbody2D>();
+        currentHP = maxHP;
+    }
+
+    void Update()
+    {
+        Move();
+        AttackInput();
+    }
+
+    void Move()
+    {
+        moveInput = Input.GetAxis("Horizontal");
+    }
+
+    void FixedUpdate()
+    {
+        rb.linearVelocity = new Vector2(moveInput * moveSpeed, rb.linearVelocity.y);
+    }
+
+    void AttackInput()
+    {
+        if (Input.GetKeyDown(KeyCode.J))
+        {
+            Attack();
+        }
+    }
+
+    void Attack()
+    {
+        Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, weaponRange, enemyLayer);
+
+        foreach (Collider2D hit in hits)
+        {
+            Enemy enemy = hit.GetComponent<Enemy>();
+            if (enemy != null)
+            {
+                enemy.TakeDamage(weaponDamage);
+            }
+        }
+    }
+
+    public void TakeDamage(int dmg)
+    {
+        currentHP -= dmg;
+
+        if (currentHP <= 0)
+        {
+            Die();
+        }
+    }
+
+    void Die()
+    {
+        Debug.Log("Player Dead");
+        Destroy(gameObject);
+    }
+
+    public void AddExp(int amount)
+    {
+        exp += amount;
+
+        if (exp >= expToNext)
+        {
+            LevelUp();
+        }
+    }
+
+    void LevelUp()
+    {
+        level++;
+        exp = 0;
+        expToNext += 20;
+
+        maxHP += 10;
+        weaponDamage += 2;
+
+        Debug.Log("Level Up! " + level);
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, weaponRange);
+    }
+}
+
+public class Enemy : MonoBehaviour
+{
+    public int maxHP = 30;
+    private int currentHP;
+
+    public float moveSpeed = 2f;
+    public int damage = 10;
+    public int expReward = 20;
+
+    private Transform player;
+
+    void Start()
+    {
+        currentHP = maxHP;
+        player = GameObject.FindGameObjectWithTag("Player")?.transform;
+    }
+
+    void Update()
+    {
+        if (player != null)
+        {
+            transform.position = Vector2.MoveTowards(
+                transform.position,
+                player.position,
+                moveSpeed * Time.deltaTime
+            );
+        }
+    }
+
+    public void TakeDamage(int dmg)
+    {
+        currentHP -= dmg;
+
+        if (currentHP <= 0)
+        {
+            Die();
+        }
+    }
+
+    void Die()
+    {
+        SimpleRPG playerScript = GameObject.FindGameObjectWithTag("Player")?.GetComponent<SimpleRPG>();
+        if (playerScript != null)
+        {
+            playerScript.AddExp(expReward);
+        }
+
+        Destroy(gameObject);
+    }
+
+    void OnCollisionEnter2D(Collision2D collision)
+    {
+        if (collision.gameObject.CompareTag("Player"))
+        {
+            collision.gameObject.GetComponent<SimpleRPG>().TakeDamage(damage);
+        }
+    }
+}
